@@ -12,6 +12,7 @@ from typing import Any
 def ensure_cmk_v2() -> None:
     try:
         import cmk.agent_based.v2  # noqa: F401
+
         return
     except ImportError:
         pass

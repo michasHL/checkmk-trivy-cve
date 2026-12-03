@@ -93,9 +93,7 @@ class TestTrivyCveCheck(unittest.TestCase):
         res = list(trivy_cve.check_trivy_cve_scan({}, sec))
         self.assertTrue(all(r.state == State.OK for r in res if isinstance(r, Result)))
 
-        stale = list(
-            trivy_cve.check_trivy_cve_scan({"scan_age": ("fixed", (3600.0, 7200.0))}, sec)
-        )
+        stale = list(trivy_cve.check_trivy_cve_scan({"scan_age": ("fixed", (3600.0, 7200.0))}, sec))
         self.assertIn(State.CRIT, [r.state for r in stale if isinstance(r, Result)])
 
     def test_scan_error_and_empty(self) -> None:
@@ -139,7 +137,9 @@ class TestTrivyCveCheck(unittest.TestCase):
             [[json.dumps({"type": "target", "target": "broken01", "error": "bad json"})]]
         )
         res = [
-            r for r in trivy_cve.check_trivy_cve_target("broken01", {}, sec) if isinstance(r, Result)
+            r
+            for r in trivy_cve.check_trivy_cve_target("broken01", {}, sec)
+            if isinstance(r, Result)
         ]
         self.assertEqual(res[0].state, State.UNKNOWN)
 

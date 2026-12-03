@@ -77,7 +77,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Aggregate Trivy JSON reports into summary.json for mk_trivy_cve."
     )
-    parser.add_argument("results_dir", type=pathlib.Path, help="Directory containing *.json reports")
+    parser.add_argument(
+        "results_dir", type=pathlib.Path, help="Directory containing *.json reports"
+    )
     parser.add_argument(
         "--json-out",
         type=pathlib.Path,
