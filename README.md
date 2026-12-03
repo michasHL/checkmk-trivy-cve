@@ -2,57 +2,53 @@
   <img src="docs/images/icon.png" alt="trivy_cve icon" width="80" height="80">
 </p>
 
-# `trivy_cve` — Checkmk Extension Package (MKP)
+# `trivy_cve`: Trivy CVE monitoring for Checkmk
 
-Checkmk 2.4+ / 2.5+ (`cmk.agent_based.v2`, `cmk.rulesets.v1`, `cmk.graphing.v1`) extension package for [Trivy](https://github.com/aquasecurity/trivy) vulnerability scans.
+Monitors [Trivy](https://github.com/aquasecurity/trivy) vulnerability scan freshness and reports fixable CRITICAL and HIGH OS package and application CVEs per host, container, or image as native Checkmk 2.4+ / 2.5+ services. Includes Setup rulesets, graphs, perfometers, and a standard-library Python 3 agent plugin that reads either raw Trivy JSON reports or a pre-aggregated `summary.json`.
 
-Monitors Trivy scan freshness and exposes fixable **CRITICAL** / **HIGH** OS package and application dependency CVEs per host, container, or image as native Checkmk services with Setup rulesets, graphs, and stacked perfometers.
-
-> **Disclaimer:** Community-developed add-on, not officially supported by Checkmk GmbH. Licensed under the [GNU General Public License v2.0](LICENSE).
+> Community-developed extension, not officially supported by Checkmk GmbH. Licensed under [GNU GPLv2](LICENSE).
 
 ## Compatibility
 
-| Requirement | Supported Versions |
+| Requirement | Supported versions |
 | :--- | :--- |
 | Checkmk | 2.4.0+, 2.5.0+ (Raw / Enterprise / Cloud) |
-| Checkmk Plugin APIs | `cmk.agent_based.v2`, `cmk.rulesets.v1`, `cmk.graphing.v1` |
-| Target system | Linux host with Python 3.8+ (stdlib only) and Trivy `--format json` scan reports |
+| Checkmk plugin APIs | `cmk.agent_based.v2`, `cmk.rulesets.v1`, `cmk.graphing.v1` |
+| Monitored host | Linux with Python 3.8+ (stdlib only) and Trivy `--format json` reports |
 
-## Monitored Services
+## Monitored services
 
-| Service | Description | Metrics & Graphs | Setup Ruleset |
+| Service | What it checks | Metrics and graphs | Setup ruleset |
 | :--- | :--- | :--- | :--- |
 | `Trivy CVE Scan` | Age of the latest Trivy scan, target count, and Trivy version | Scan age (perfometer), target count | `Trivy CVE Scan freshness` |
-| `Trivy CVE <target>` | Fixable OS vs. application CRITICAL/HIGH CVEs per scanned host, container, or image, with top CVE examples in service details | OS critical/high, app critical/high, total CVEs (grouped graph + stacked perfometer) | `Trivy CVE target vulnerabilities` |
+| `Trivy CVE <target>` | Fixable OS and application CRITICAL/HIGH CVEs per scanned host, container, or image, with top CVE examples in service details | OS critical/high, app critical/high, total CVEs (grouped graph + stacked perfometer) | `Trivy CVE target vulnerabilities` |
 
 ## Installation
 
 ### 1. Install the `.mkp` on Checkmk
 
-Download the latest `.mkp` from the [GitHub Releases](https://github.com/michasHL/checkmk-trivy-cve/releases) page (or [Checkmk Exchange](https://exchange.checkmk.com/)).
+Download the latest `.mkp` from [GitHub Releases](https://github.com/michasHL/checkmk-trivy-cve/releases) or [Checkmk Exchange](https://exchange.checkmk.com/).
 
-**Option A: CLI (recommended)**
+From the CLI as the Checkmk site user (`omd su <site>`):
+
 ```bash
-# As the Checkmk site user (omd su <site>)
 mkp add trivy_cve-1.0.0.mkp
 mkp enable trivy_cve 1.0.0
 omd reload apache
 ```
 
-**Option B: Web UI**
-1. Go to **Setup → Maintenance → Extension packages**.
-2. Click **Upload package**, select `trivy_cve-1.0.0.mkp`, enable it, and activate changes.
+In the Web UI, open **Setup -> Maintenance -> Extension packages**, upload `trivy_cve-1.0.0.mkp`, enable it, and activate changes.
 
-### 2. Deploy the Agent Plugin
+### 2. Deploy the agent plugin
 
-Copy the Python 3 agent plugin from the Checkmk site to the Linux host storing your Trivy JSON reports:
+Copy the Python 3 agent plugin from the Checkmk site to the Linux host that holds your Trivy JSON reports:
 
 ```bash
 # Source on Checkmk site: ~/local/share/check_mk/agents/plugins/mk_trivy_cve
 install -m 0755 mk_trivy_cve /usr/lib/check_mk_agent/plugins/mk_trivy_cve
 ```
 
-### 3. Optional Agent Configuration (`/etc/check_mk/trivy_cve.cfg`)
+### 3. Optional agent configuration (`/etc/check_mk/trivy_cve.cfg`)
 
 See [`examples/trivy_cve.cfg.example`](examples/trivy_cve.cfg.example):
 
@@ -61,31 +57,29 @@ RESULTS_DIR=/var/lib/trivy-cve
 TRIVY_VERSION=0.76.2
 ```
 
-`mk_trivy_cve` supports two input modes automatically:
-- **Fast path (`summary.json`):** If `RESULTS_DIR/summary.json` exists, `mk_trivy_cve` reads it directly (recommended for large fleets where a scheduled scan job pre-aggregates results with [`examples/trivy_cve_summary.py`](examples/trivy_cve_summary.py)).
-- **Direct JSON path (`*.json`):** Otherwise, `mk_trivy_cve` summarizes every `*.json` Trivy `--format json` report in `RESULTS_DIR` on the fly.
+If `RESULTS_DIR/summary.json` exists, `mk_trivy_cve` reads it directly. That avoids re-parsing dozens of large Trivy JSON files on every check cycle (see [`examples/trivy_cve_summary.py`](examples/trivy_cve_summary.py)). Otherwise, `mk_trivy_cve` summarizes every `*.json` report in `RESULTS_DIR` on the fly.
 
-### 4. Discover Services
+### 4. Discover services
 
-Run service discovery in the Web UI (**Setup → Hosts → `<host>` → Service configuration**) or via CLI:
+Run service discovery in the Web UI (**Setup -> Hosts -> `<host>` -> Service configuration**) or from the CLI:
 
 ```bash
 cmk -IIv <scanner-host>
 cmk -O
 ```
 
-## Scan Examples for Different Environments
+## Scan examples
 
-Ready-to-use scripts are provided under [`examples/`](examples/):
+Sample scripts for common setups live under [`examples/`](examples/):
 
-| Environment | Script | How it works |
+| Environment | Script | Behavior |
 | :--- | :--- | :--- |
-| **Standalone Linux host** | [`examples/standalone-linux-scan.sh`](examples/standalone-linux-scan.sh) | Runs `trivy rootfs --format json /` and atomically writes `/var/lib/trivy-cve/<hostname>.json`. |
-| **Proxmox VE host + LXC fleet** | [`examples/proxmox-lxc-scan.sh`](examples/proxmox-lxc-scan.sh) | Scans the Proxmox host and every running LXC via temporary read-only LVM thin snapshots (`lvcreate -s`), cleans up snapshots, and pre-aggregates `summary.json`. |
-| **Docker / container images** | [`examples/docker-image-scan.sh`](examples/docker-image-scan.sh) | Scans every unique image from `docker ps` with `trivy image --format json` and writes one `<image-slug>.json` per image. |
-| **Fast-path `summary.json` generator** | [`examples/trivy_cve_summary.py`](examples/trivy_cve_summary.py) | Aggregates a directory of raw Trivy JSON reports into a compact `summary.json` so `mk_trivy_cve` runs in milliseconds. |
+| Standalone Linux host | [`examples/standalone-linux-scan.sh`](examples/standalone-linux-scan.sh) | Runs `trivy rootfs --format json /` and atomically writes `/var/lib/trivy-cve/<hostname>.json`. |
+| Proxmox VE host and LXC fleet | [`examples/proxmox-lxc-scan.sh`](examples/proxmox-lxc-scan.sh) | Scans the Proxmox host and each running LXC via temporary read-only LVM thin snapshots (`lvcreate -s`), removes the snapshots, and writes `summary.json`. |
+| Docker container images | [`examples/docker-image-scan.sh`](examples/docker-image-scan.sh) | Scans every unique image from `docker ps` with `trivy image --format json` and writes `<image-slug>.json` per image. |
+| Fast-path `summary.json` generator | [`examples/trivy_cve_summary.py`](examples/trivy_cve_summary.py) | Aggregates a directory of raw Trivy JSON reports into a compact `summary.json`. |
 
-### Quick systemd Timer Example (Daily Scan)
+### Daily systemd timer example
 
 ```ini
 # /etc/systemd/system/trivy-cve-scan.service
@@ -114,23 +108,22 @@ Persistent=true
 WantedBy=timers.target
 ```
 
-## Checkmk UI Configuration
+## Checkmk UI configuration
 
-Configure thresholds under **Setup → Services → Service monitoring rules → Applications, Processes & Services**:
+Threshold rules are under **Setup -> Services -> Service monitoring rules -> Applications, Processes & Services**:
 
-- **Trivy CVE Scan freshness** (host rule)
-  - *Maximum age of the last Trivy CVE scan*: Default `30 h / 54 h` (`108000s / 194400s`) — suited for daily cron/systemd timer scans with grace for one missed run.
-- **Trivy CVE target vulnerabilities** (item: target name, e.g., `web01`, `db01`)
-  - *Fixable CRITICAL OS package CVEs*: Default `1 / 1` (immediately `CRIT` on any fixable OS CRITICAL).
-  - *Fixable HIGH OS package CVEs*: Default `1 / 100` (`WARN` on 1+, `CRIT` on 100+).
-  - *Fixable CRITICAL application dependency CVEs*: Unset by default (tracked as metrics only); prefill `1 / 10` when enabled.
-  - *Fixable HIGH application dependency CVEs*: Unset by default (tracked as metrics only); prefill `10 / 50` when enabled.
+- **Trivy CVE Scan freshness** (host rule): maximum age of the last scan defaults to `30 h / 54 h` (`108000s / 194400s`), which fits a daily timer with room for one missed run.
+- **Trivy CVE target vulnerabilities** (item: target name, e.g. `web01`, `db01`):
+  - Fixable CRITICAL OS package CVEs: default `1 / 1` (`CRIT` on any fixable OS CRITICAL).
+  - Fixable HIGH OS package CVEs: default `1 / 100` (`WARN` at 1+, `CRIT` at 100+).
+  - Fixable CRITICAL application dependency CVEs: unset by default (metrics only); prefills `1 / 10` when enabled.
+  - Fixable HIGH application dependency CVEs: unset by default (metrics only); prefills `10 / 50` when enabled.
 
-> **Why OS vs. Application CVEs are separated:** OS package CVEs (`Class == "os-pkgs"`) are actionable via `apt`/`dnf`/`apk` updates, whereas bundled application lockfile CVEs often require upstream releases. Tracking app CVEs as metrics by default avoids alert fatigue while letting you opt into alerting per target in Checkmk Setup.
+OS package CVEs (`Class == "os-pkgs"`) can usually be cleared with `apt`, `dnf`, or `apk` upgrades, while bundled application lockfile CVEs often wait on upstream releases. Keeping application CVEs as metrics by default avoids noisy alerts until you opt in per target.
 
-## Sample Agent Output
+## Sample agent output
 
-Verify the raw agent section on the monitored host by running `/usr/lib/check_mk_agent/plugins/mk_trivy_cve` (or `cmk -d <host>` on the Checkmk site):
+Run `/usr/lib/check_mk_agent/plugins/mk_trivy_cve` on the scanner host (or `cmk -d <host>` on the Checkmk site) to inspect the raw section:
 
 ```text
 <<<trivy_cve:sep(0)>>>
@@ -141,32 +134,23 @@ Verify the raw agent section on the monitored host by running `/usr/lib/check_mk
 
 ## Troubleshooting
 
-- **No services discovered:**
-  1. Verify `RESULTS_DIR` exists and contains either `summary.json` or one or more `*.json` Trivy reports readable by the `check_mk_agent` user.
-  2. Run `/usr/lib/check_mk_agent/plugins/mk_trivy_cve` manually and confirm it prints `<<<trivy_cve:sep(0)>>>` with exit code `0`.
-  3. Check from the Checkmk site that the section arrives: `cmk -d <host> | grep -A 20 '<<<trivy_cve'`
-  4. Test discovery in verbose mode: `cmk -IIv --detect-plugins=trivy_cve_scan,trivy_cve_target <host>`
-- **`Trivy CVE Scan` reports `WARN` / `CRIT` for stale scan age:**
-  - Check your Trivy scan timer/cron job and confirm `summary.json` (or `*.json` report files) mtime / `scan_timestamp` is updating.
-- **Application CVEs do not trigger alerts:**
-  - By design, only fixable OS CVEs alert out of the box. Enable *Fixable CRITICAL/HIGH application dependency CVEs* in the **Trivy CVE target vulnerabilities** ruleset for targets where you want app-level alerting.
-- **Ruleset not visible after `mkp enable`:**
-  - Run `omd reload apache` as the Checkmk site user and reload the Setup page.
-- **Check errors / tracebacks:**
-  - Run a live check with debug tracebacks enabled: `cmk --debug -nv <host>`
-  - Inspect installed package files and version: `mkp list` and `mkp inspect trivy_cve-1.0.0.mkp`
+- **No services discovered:** confirm `RESULTS_DIR` exists and contains `summary.json` or `*.json` Trivy reports readable by the agent user. Run `/usr/lib/check_mk_agent/plugins/mk_trivy_cve` directly and check that it prints `<<<trivy_cve:sep(0)>>>` with exit code `0`. From the Checkmk site, verify delivery with `cmk -d <host> | grep -A 20 '<<<trivy_cve'` and test discovery with `cmk -IIv --detect-plugins=trivy_cve_scan,trivy_cve_target <host>`.
+- **`Trivy CVE Scan` is `WARN` or `CRIT` for stale scan age:** check your Trivy timer or cron job and verify `summary.json` (or report file mtimes) are updating.
+- **Application CVEs do not alert:** only fixable OS CVEs alert by default. Enable application CVE thresholds in the **Trivy CVE target vulnerabilities** ruleset for targets where you want them.
+- **Ruleset missing after `mkp enable`:** run `omd reload apache` as the site user and reload the Setup page.
+- **Check errors or tracebacks:** run `cmk --debug -nv <host>` and inspect the package with `mkp list` and `mkp inspect trivy_cve-1.0.0.mkp`.
 
-## Development & Contributing
+## Development and contributing
 
-Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for Checkmk API guidelines, local test/lint commands, and PR requirements, and [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for Checkmk API rules, local test commands, and PR expectations, and [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
 
 ```bash
-# Run unit tests (no Checkmk installation required)
+# Unit tests (no Checkmk installation required)
 pytest -v
 # or
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 
-# Lint & format check
+# Lint and format check
 ruff check .
 ruff format --check .
 
@@ -176,4 +160,4 @@ python3 build_mkp.py --source-dir . --out-dir dist .
 
 ## License
 
-Licensed under the **GNU General Public License v2.0** — see [LICENSE](LICENSE).
+Licensed under [GNU General Public License v2.0](LICENSE).

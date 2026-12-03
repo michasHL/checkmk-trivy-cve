@@ -15,6 +15,7 @@ This repository contains a community Checkmk Extension Package (`.mkp`) for Chec
   - Python agent plugins must use only the Python 3 standard library.
 - **No secrets or real infrastructure data:** Never emit credentials, private keys, preshared keys, or API tokens in agent output. Use only sanitized examples (RFC 5737 IPs, generic hostnames) in tests and docs. For special agents, use Checkmk's `Password` / `Secret` APIs.
 - **Keep docs & changelog in sync:** Update `README.md` for any new service, metric, ruleset, or config option, and add user-visible changes under `[Unreleased]` in `CHANGELOG.md`.
+- **Plain, human-sounding docs:** Apply `.agents/skills/unslop/SKILL.md` (vendored from [asavvin-pixel/unslop](https://github.com/asavvin-pixel/unslop), MIT License, Copyright (c) 2026 Afanasiy) when writing or editing `README.md`, release notes, or Checkmk Exchange descriptions.
 
 ## Verification Commands
 
