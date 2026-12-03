@@ -1,3 +1,7 @@
+<p align="right">
+  <img src="docs/images/icon.png" alt="trivy_cve icon" width="80" height="80">
+</p>
+
 # `trivy_cve` — Checkmk Extension Package (MKP)
 
 Checkmk 2.4+ / 2.5+ (`cmk.agent_based.v2`, `cmk.rulesets.v1`, `cmk.graphing.v1`) extension package for [Trivy](https://github.com/aquasecurity/trivy) vulnerability scans.
