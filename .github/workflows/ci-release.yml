@@ -1,0 +1,187 @@
+name: CI & MKP Release
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*.*.*"]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint (ruff & shellcheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ruff
+        run: python3 -m pip install --upgrade ruff
+
+      - name: Run ruff check & format check
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Run shellcheck on shell agent plugins
+        run: |
+          shopt -s nullglob
+          shell_files=()
+          for f in agents/plugins/* cmk_addons_plugins/*/libexec/*; do
+            [ -f "$f" ] || continue
+            head -n 1 "$f" | grep -Eq '^#!\s*(/usr/bin/env\s+)?((/bin/|/usr/bin/)?(sh|bash|dash|ash))' && shell_files+=("$f")
+          done
+          if [ "${#shell_files[@]}" -gt 0 ]; then
+            echo "Running shellcheck on: ${shell_files[*]}"
+            shellcheck "${shell_files[@]}"
+          else
+            echo "No shell scripts found to lint."
+          fi
+
+  test:
+    name: Unit Tests (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pytest
+        run: python3 -m pip install --upgrade pytest
+
+      - name: Run unit tests
+        run: pytest -v
+
+  build-mkp:
+    name: Build & Verify Deterministic MKP
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build .mkp twice and verify deterministic output
+        run: |
+          python3 build_mkp.py --source-dir . --out-dir dist-1 .
+          python3 build_mkp.py --source-dir . --out-dir dist-2 .
+          mkdir -p dist
+          cp dist-1/*.mkp dist/
+          (cd dist-1 && sha256sum *.mkp) > dist/SHA256SUMS
+          (cd dist-2 && sha256sum -c ../dist/SHA256SUMS)
+
+      - name: Verify .mkp archive structure
+        run: |
+          python3 - <<'PY'
+          import json
+          import pathlib
+          import tarfile
+
+          manifest = json.loads(pathlib.Path("manifest.json").read_text(encoding="utf-8"))
+          mkp = pathlib.Path("dist") / f"{manifest['name']}-{manifest['version']}.mkp"
+          assert mkp.is_file(), f"Expected archive not found: {mkp}"
+
+          with tarfile.open(mkp, "r:gz") as tf:
+              names = set(tf.getnames())
+              assert "info" in names, "Missing 'info' in .mkp archive"
+              assert "info.json" in names, "Missing 'info.json' in .mkp archive"
+              info = json.loads(tf.extractfile("info.json").read().decode("utf-8"))
+              assert info["name"] == manifest["name"]
+              assert info["version"] == manifest["version"]
+              for part in info["files"]:
+                  assert f"{part}.tar" in names, f"Missing '{part}.tar' in .mkp archive"
+          print(f"Verified {mkp.name}: {sorted(names)}")
+          PY
+
+      - name: Upload .mkp artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mkp-dist
+          path: dist/
+
+  verify-checkmk:
+    name: Verify MKP in Checkmk Container
+    needs: [build-mkp]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download .mkp artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: mkp-dist
+          path: dist/
+
+      - name: Run mkp inspect, install, and real Checkmk API import check
+        run: |
+          docker run --rm -i --entrypoint /bin/bash \
+            -v "${{ github.workspace }}:/work:ro" \
+            checkmk/check-mk-raw:2.4.0-latest -es <<'EOF'
+          omd create --no-tmpfs --no-autostart ci
+          PKG_NAME="$(python3 -c 'import json; print(json.load(open("/work/manifest.json"))["name"])')"
+          PKG_VER="$(python3 -c 'import json; print(json.load(open("/work/manifest.json"))["version"])')"
+          MKP_FILE="/work/dist/${PKG_NAME}-${PKG_VER}.mkp"
+          su - ci -c "mkp inspect \"${MKP_FILE}\" && mkp add \"${MKP_FILE}\" && mkp enable \"${PKG_NAME}\" \"${PKG_VER}\""
+          su - ci -c "python3 - \"${PKG_NAME}\"" <<'PY'
+          import importlib
+          import pathlib
+          import sys
+
+          pkg = sys.argv[1]
+          base = pathlib.Path.home() / "local/lib/python3/cmk_addons/plugins" / pkg
+          imported = []
+          for py in sorted(base.rglob("*.py")):
+              if py.name == "__init__.py":
+                  continue
+              rel = py.relative_to(pathlib.Path.home() / "local/lib/python3").with_suffix("")
+              mod_name = ".".join(rel.parts)
+              importlib.import_module(mod_name)
+              imported.append(mod_name)
+          print(f"Successfully imported {len(imported)} Checkmk plugin modules: {imported}")
+          PY
+          EOF
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-mkp, verify-checkmk]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify SemVer tag matches manifest.json
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          MANIFEST_VERSION="$(python3 -c 'import json; print(json.load(open("manifest.json"))["version"])')"
+          if [ "$TAG_VERSION" != "$MANIFEST_VERSION" ]; then
+            echo "Error: git tag v$TAG_VERSION does not match manifest.json version $MANIFEST_VERSION" >&2
+            exit 1
+          fi
+          echo "Tag v$TAG_VERSION matches manifest.json."
+
+      - name: Download .mkp artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: mkp-dist
+          path: dist/
+
+      - name: Create GitHub Release with .mkp and SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/*.mkp dist/SHA256SUMS \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes

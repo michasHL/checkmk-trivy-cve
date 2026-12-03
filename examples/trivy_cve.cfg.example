@@ -1,0 +1,8 @@
+# Optional configuration for /usr/lib/check_mk_agent/plugins/mk_trivy_cve
+# Place at /etc/check_mk/trivy_cve.cfg
+
+# Directory containing Trivy --format json reports or a pre-aggregated summary.json
+RESULTS_DIR=/var/lib/trivy-cve
+
+# Optional fallback Trivy version string (used when summary.json does not include trivy_version)
+TRIVY_VERSION=0.76.2
