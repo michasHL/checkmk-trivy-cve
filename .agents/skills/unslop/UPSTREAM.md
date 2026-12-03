@@ -1,6 +1,6 @@
-# Upstream Attribution
+# Upstream attribution
 
-This skill is vendored from [asavvin-pixel/unslop](https://github.com/asavvin-pixel/unslop) (commit `5e6bac5891a214d3acdfaa296e4c7a5c73ab801e`).
+Vendored from [cursor/plugins (pstack/skills/unslop)](https://github.com/cursor/plugins/blob/main/pstack/skills/unslop/SKILL.md) (commit `2f87c854fe3e2fcda44ca86b46ede35aad3c46b7`).
 
-- **Author:** Afanasiy (`asavvin-pixel`)
-- **License:** MIT License (see [LICENSE](LICENSE))
+- Author: Lauren Tan (Cursor pstack plugin)
+- License: MIT License (see [LICENSE](LICENSE))
