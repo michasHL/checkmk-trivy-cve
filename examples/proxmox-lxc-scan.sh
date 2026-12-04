@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright (C) 2026 Micha Kranz <michasHL> - License: GNU General Public License v2
+# Copyright (C) 2026 Michael Kranz <michasHL> - License: GNU General Public License v2
 # Example: Proxmox VE host + running LXC container thin-snapshot CVE scanner.
 #
 # Creates a temporary read-only LVM thin snapshot of each running LXC rootfs on

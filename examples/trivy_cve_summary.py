@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 Micha Kranz <michasHL> - License: GNU General Public License v2
+# Copyright (C) 2026 Michael Kranz <michasHL> - License: GNU General Public License v2
 """Pre-aggregate Trivy JSON scan reports into summary.json for mk_trivy_cve.
 
 When scanning many hosts or containers (e.g., a Proxmox node with 20+ LXCs),
