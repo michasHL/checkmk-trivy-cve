@@ -4,16 +4,17 @@
 # Writes one sanitized <image-slug>.json per unique running image into OUT_DIR.
 set -eu
 
+TRIVY="${TRIVY:-trivy}"
 OUT_DIR="${OUT_DIR:-/var/lib/trivy-cve}"
 CACHE_DIR="${CACHE_DIR:-/var/cache/trivy}"
 
 mkdir -p "$OUT_DIR" "$CACHE_DIR"
 
-trivy image --cache-dir "$CACHE_DIR" --download-db-only --disable-telemetry --skip-version-check -q
+"$TRIVY" image --cache-dir "$CACHE_DIR" --download-db-only --disable-telemetry --skip-version-check -q
 
 for img in $(docker ps --format '{{.Image}}' | sort -u); do
   slug=$(printf '%s' "$img" | tr '/:@' '___')
-  if trivy image \
+  if "$TRIVY" image \
     --cache-dir "$CACHE_DIR" \
     --skip-db-update \
     --disable-telemetry \
