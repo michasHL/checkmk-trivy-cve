@@ -74,22 +74,34 @@ scan_target "$HOST_NAME" / "$HOST_SKIP_DIRS"
 
 # 2. Scan each running LXC container via a temporary LVM thin snapshot
 PRUNE=1
-if ! CT_IDS=$(pct list | awk 'NR > 1 && $2 == "running" {print $1}'); then
+if ! PCT_LIST=$(pct list); then
   echo "pct list failed; keeping all existing reports" >&2
   CT_IDS=""
   PRUNE=0
   rc=1
+else
+  CT_IDS=$(printf '%s\n' "$PCT_LIST" | awk 'NR > 1 && $2 == "running" {print $1}')
 fi
 for id in $CT_IDS; do
   conf="${PVE_LXC_CONF_DIR}/${id}.conf"
   name=$(awk -F': ' '/^\[/ {exit} /^hostname:/ {print $2; exit}' "$conf")
+  if [ -z "$name" ]; then
+    name=$(printf '%s\n' "$PCT_LIST" | awk -v id="$id" '$1 == id {print $NF; exit}')
+  fi
+  if [ -z "$name" ]; then
+    echo "CT ${id}: hostname unavailable; keeping all existing reports" >&2
+    PRUNE=0
+    rc=1
+    continue
+  fi
+  # Keep the last report of every running container, including unsupported storage.
+  KEEP+=("$name")
+
   lv=$(awk -v st="${STORAGE_NAME}:" '/^\[/ {exit} $0 ~ "^rootfs: " st {sub("^rootfs: " st, ""); sub(/,.*/, ""); print; exit}' "$conf")
   if [ -z "$lv" ]; then
     echo "CT ${id}: root disk not on ${STORAGE_NAME}, skipped" >&2
     continue
   fi
-  # Keep the last report of a running container even if this run cannot scan it.
-  KEEP+=("$name")
 
   m="${MNT_DIR}/${id}"
   mkdir -p "$m"

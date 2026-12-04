@@ -462,9 +462,11 @@ class TestProxmoxLxcScanScript(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
-    def _container(self, ctid: int, name: str, status: str = "running") -> None:
+    def _container(
+        self, ctid: int, name: str, status: str = "running", storage: str = "local-lvm"
+    ) -> None:
         (self.conf / f"{ctid}.conf").write_text(
-            f"hostname: {name}\nrootfs: local-lvm:vm-{ctid}-disk-0,size=8G\n", encoding="utf-8"
+            f"hostname: {name}\nrootfs: {storage}:vm-{ctid}-disk-0,size=8G\n", encoding="utf-8"
         )
         with self.pct_list.open("a", encoding="utf-8") as fh:
             if fh.tell() == 0:
@@ -511,6 +513,29 @@ class TestProxmoxLxcScanScript(unittest.TestCase):
         summary = json.loads((self.out / "summary.json").read_text(encoding="utf-8"))
         targets = {t["target"]: t for t in summary["targets"]}
         self.assertEqual(targets["web01"]["mtime"], self.OLD_MTIME)
+
+    def test_running_container_on_other_storage_keeps_previous_report(self) -> None:
+        self._container(101, "web01", storage="ceph-pool")
+        web = self._old_report("web01")
+
+        proc = self._run()
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(web.is_file())
+        self.assertEqual(int(web.stat().st_mtime), self.OLD_MTIME)
+        self.assertIn("root disk not on local-lvm", proc.stderr)
+
+    def test_unreadable_container_config_keeps_report_by_listed_hostname(self) -> None:
+        self._container(101, "web01")
+        (self.conf / "101.conf").unlink()
+        web = self._old_report("web01")
+        unrelated = self._old_report("gone01")
+
+        proc = self._run()
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(web.is_file())
+        self.assertFalse(unrelated.exists())
 
     def test_trivy_failure_keeps_previous_report_and_fails(self) -> None:
         # Issue #1 (2): scan_target must report Trivy failures to its caller.

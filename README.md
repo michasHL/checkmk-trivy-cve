@@ -85,25 +85,28 @@ Sample scripts for common setups live under [`examples/`](examples/):
 
 ### Pin and verify the Trivy binary
 
-The scan scripts run as root or with access to the Docker socket. Install a fixed Trivy release, check it against the published checksums and Sigstore signature, and point the scripts at that binary through the `TRIVY` environment variable. Without `TRIVY`, the scripts run the first `trivy` found in `PATH`.
+The scan scripts run as root or with access to the Docker socket. Following the Trivy supply-chain incident published on 2026-03-19 as [GHSA-69fq-xp46-6x23](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23), install a fixed release, check it against the published SHA-256 checksums and Sigstore signature, and point the scripts at that binary through the `TRIVY` environment variable. Without `TRIVY`, the scripts run the first `trivy` found in `PATH`.
 
 ```bash
-VER=0.77.0
-BASE="https://github.com/aquasecurity/trivy/releases/download/v${VER}"
-curl -fsSLO "${BASE}/trivy_${VER}_Linux-64bit.tar.gz"
-curl -fsSLO "${BASE}/trivy_${VER}_Linux-64bit.tar.gz.sigstore.json"
-curl -fsSLO "${BASE}/trivy_${VER}_checksums.txt"
+(
+  set -euo pipefail
+  VER=0.77.0
+  BASE="https://github.com/aquasecurity/trivy/releases/download/v${VER}"
+  curl -fsSLO "${BASE}/trivy_${VER}_Linux-64bit.tar.gz"
+  curl -fsSLO "${BASE}/trivy_${VER}_Linux-64bit.tar.gz.sigstore.json"
+  curl -fsSLO "${BASE}/trivy_${VER}_checksums.txt"
 
-sha256sum --ignore-missing -c "trivy_${VER}_checksums.txt"
+  sha256sum --ignore-missing -c "trivy_${VER}_checksums.txt"
 
-# Requires cosign: https://docs.sigstore.dev/cosign/system_config/installation/
-cosign verify-blob "trivy_${VER}_Linux-64bit.tar.gz" \
-  --bundle "trivy_${VER}_Linux-64bit.tar.gz.sigstore.json" \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity "https://github.com/aquasecurity/trivy/.github/workflows/reusable-release.yaml@refs/tags/v${VER}"
+  # Requires cosign: https://docs.sigstore.dev/cosign/system_config/installation/
+  cosign verify-blob "trivy_${VER}_Linux-64bit.tar.gz" \
+    --bundle "trivy_${VER}_Linux-64bit.tar.gz.sigstore.json" \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+    --certificate-identity "https://github.com/aquasecurity/trivy/.github/workflows/reusable-release.yaml@refs/tags/v${VER}"
 
-install -d "/opt/trivy/${VER}"
-tar -xzf "trivy_${VER}_Linux-64bit.tar.gz" -C "/opt/trivy/${VER}" trivy
+  install -d "/opt/trivy/${VER}"
+  tar -xzf "trivy_${VER}_Linux-64bit.tar.gz" -C "/opt/trivy/${VER}" trivy
+)
 ```
 
 Then run the scan script with `TRIVY=/opt/trivy/0.77.0/trivy`, as in the systemd example below. Trivy documents the signature check in [Signature Verification](https://trivy.dev/docs/latest/getting-started/signature-verification/). Upgrade by repeating these steps with the new version and changing the `TRIVY` path.

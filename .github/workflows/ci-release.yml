@@ -109,6 +109,8 @@ jobs:
         with:
           name: mkp-dist
           path: dist/
+          if-no-files-found: error
+          retention-days: 14
 
   verify-checkmk:
     name: Verify MKP in Checkmk Container
@@ -157,6 +159,7 @@ jobs:
     needs: [build-mkp, verify-checkmk]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    environment: release
     permissions:
       contents: write
     steps:
