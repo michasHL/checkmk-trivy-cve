@@ -1,8 +1,8 @@
 {
   "name": "trivy_cve",
   "title": "Trivy CVE Scan Monitoring",
-  "version": "1.0.0",
-  "author": "Micha Kranz <michasHL>",
+  "version": "1.0.1",
+  "author": "Michael Kranz <michasHL>",
   "description": "Monitors Trivy rootfs/filesystem CVE scan freshness and exposes fixable Critical/High OS and application vulnerabilities per host or container as native Checkmk services.",
   "download_url": "https://github.com/michasHL/checkmk-trivy-cve",
   "version.min_required": "2.4.0",
