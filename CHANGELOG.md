@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-04
+
 ### Added
 - `Trivy CVE <target>` reports the age of each target's report as `Last scan` and alerts at 30 hours (WARN) and 54 hours (CRIT) by default. Change the levels with the new `Maximum age of this target's last Trivy scan` option in the `Trivy CVE target vulnerabilities` ruleset. Targets without an `mtime` skip this check.
 - README section on installing a pinned Trivy release with checksum and Sigstore signature verification. All example scripts accept a `TRIVY` environment variable with the path of the Trivy binary.

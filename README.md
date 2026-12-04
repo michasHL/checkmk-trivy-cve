@@ -32,12 +32,12 @@ Download the latest `.mkp` from [GitHub Releases](https://github.com/michasHL/ch
 From the CLI as the Checkmk site user (`omd su <site>`):
 
 ```bash
-mkp add trivy_cve-1.0.0.mkp
-mkp enable trivy_cve 1.0.0
+mkp add trivy_cve-1.0.1.mkp
+mkp enable trivy_cve 1.0.1
 omd reload apache
 ```
 
-In the Web UI, open Setup, then Maintenance, then Extension packages. Upload `trivy_cve-1.0.0.mkp`, enable it, and activate changes.
+In the Web UI, open Setup, then Maintenance, then Extension packages. Upload `trivy_cve-1.0.1.mkp`, enable it, and activate changes.
 
 ### 2. Deploy the agent plugin
 
@@ -174,7 +174,7 @@ Run `/usr/lib/check_mk_agent/plugins/mk_trivy_cve` on the scanner host, or run `
 - **`Trivy CVE Scan` reports `results directory <path> not found`.** `trivy_cve.cfg` points to a directory that does not exist. Fix `RESULTS_DIR` or run the scan job once to create it.
 - **Application CVEs do not alert.** Only fixable OS CVEs alert by default. Enable application CVE thresholds in the `Trivy CVE target vulnerabilities` ruleset for targets where you want them.
 - **Ruleset missing after `mkp enable`.** Run `omd reload apache` as the site user and reload the Setup page.
-- **Check errors or tracebacks.** Run `cmk --debug -nv <host>` and inspect the package with `mkp list` and `mkp inspect trivy_cve-1.0.0.mkp`.
+- **Check errors or tracebacks.** Run `cmk --debug -nv <host>` and inspect the package with `mkp list` and `mkp inspect trivy_cve-1.0.1.mkp`.
 
 ## Development and contributing
 
