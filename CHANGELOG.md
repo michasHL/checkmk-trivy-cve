@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0-beta.1] - 2026-12-04
+
+Pre-release for testing the robustness fixes from issue #1.
+
+### Added
+- `Trivy CVE <target>` reports the age of each target's report as `Last scan` and alerts at 30 hours (WARN) and 54 hours (CRIT) by default. Change the levels with the new `Maximum age of this target's last Trivy scan` option in the `Trivy CVE target vulnerabilities` ruleset. Targets without an `mtime` skip this check.
+- README section on installing a pinned Trivy release with checksum and Sigstore signature verification. All example scripts accept a `TRIVY` environment variable with the path of the Trivy binary.
+
+### Changed
+- `mk_trivy_cve` reports `results directory <path> not found` when `trivy_cve.cfg` exists but `RESULTS_DIR` is missing, so `Trivy CVE Scan` goes CRIT. Hosts without `trivy_cve.cfg` still produce no output.
+- `examples/proxmox-lxc-scan.sh` keeps the previous report of a running container when its snapshot, mount, or Trivy scan fails, and only deletes reports of stopped or deleted containers. If `pct list` fails, the script deletes no reports.
+- `examples/proxmox-lxc-scan.sh` takes a lock (`LOCK_FILE`, default `/run/trivy-cve-scan.lock`) before cleanup, so a second run exits instead of removing the snapshots of a run in progress.
+
+### Fixed
+- `mk_trivy_cve` and `trivy_cve_summary.py` no longer read in-progress temporary files (`.<name>.json`) as reports.
+- `scan_target` in `examples/proxmox-lxc-scan.sh` returns a failure status when Trivy fails.
+
 ## [1.0.0] - 2026-12-03
 
 ### Added

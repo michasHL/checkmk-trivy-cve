@@ -182,6 +182,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          PRERELEASE_FLAG=()
+          case "${GITHUB_REF_NAME}" in *-*) PRERELEASE_FLAG=(--prerelease) ;; esac
           gh release create "${GITHUB_REF_NAME}" dist/*.mkp dist/SHA256SUMS \
             --title "${GITHUB_REF_NAME}" \
-            --generate-notes
+            --generate-notes \
+            "${PRERELEASE_FLAG[@]}"

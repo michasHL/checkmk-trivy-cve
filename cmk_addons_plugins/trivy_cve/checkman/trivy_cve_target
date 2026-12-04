@@ -12,8 +12,14 @@ description:
 
  By default, fixable OS {CRITICAL} CVEs trigger {CRIT} (>= 1) and fixable
  OS {HIGH} CVEs trigger {WARN} (>= 1), while application dependency CVEs
- are tracked as metrics only. All four thresholds can be customized via the
- Setup ruleset {Trivy CVE target vulnerabilities}.
+ are tracked as metrics only.
+
+ The check also reports the age of the target's own report ("Last scan").
+ It goes {WARN} at 30 hours and {CRIT} at 54 hours by default. Targets
+ without a report time skip this check.
+
+ All thresholds can be customized via the Setup ruleset
+ {Trivy CVE target vulnerabilities}.
 
 item:
  The target name (derived from the Trivy JSON report filename or

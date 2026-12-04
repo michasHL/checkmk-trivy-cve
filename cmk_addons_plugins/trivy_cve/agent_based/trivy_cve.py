@@ -24,6 +24,8 @@ from cmk.agent_based.v2 import (
     render,
 )
 
+DEFAULT_SCAN_AGE_LEVELS = ("fixed", (108000.0, 194400.0))
+
 
 @dataclass(frozen=True)
 class TrivyMeta:
@@ -45,6 +47,7 @@ class TrivyTarget:
     app_high: int = 0
     total: int = 0
     examples: tuple[str, ...] = ()
+    mtime: float | None = None
     error: str | None = None
 
 
@@ -88,10 +91,19 @@ def parse_trivy_cve(string_table: StringTable) -> TrivySection:
                 app_high=int(obj.get("app_high") or 0),
                 total=int(obj.get("total") or 0),
                 examples=tuple(str(x) for x in (obj.get("examples") or [])),
+                mtime=_parse_mtime(obj.get("mtime")),
                 error=obj.get("error"),
             )
 
     return TrivySection(meta=meta, targets=targets)
+
+
+def _parse_mtime(raw: Any) -> float | None:
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return None
+    return value if value > 0 else None
 
 
 def discover_trivy_cve_scan(section: TrivySection) -> DiscoveryResult:
@@ -116,7 +128,7 @@ def check_trivy_cve_scan(
     age = max(0.0, meta.now - meta.scan_timestamp)
     yield from check_levels(
         value=age,
-        levels_upper=params.get("scan_age", ("fixed", (108000.0, 194400.0))),
+        levels_upper=params.get("scan_age", DEFAULT_SCAN_AGE_LEVELS),
         metric_name="trivy_cve_scan_age",
         label="Last scan",
         render_func=render.timespan,
@@ -173,6 +185,15 @@ def check_trivy_cve_target(
     )
     yield Metric("trivy_cves_total", target.total)
 
+    if target.mtime is not None:
+        now = section.meta.now if section.meta is not None else time.time()
+        yield from check_levels(
+            value=max(0.0, now - target.mtime),
+            levels_upper=params.get("scan_age", DEFAULT_SCAN_AGE_LEVELS),
+            label="Last scan",
+            render_func=render.timespan,
+        )
+
     os_label = f"{target.os_family} {target.os_name}".strip()
     summary = f"OS {os_label}, {target.total} total CVEs"
     details = None
@@ -192,7 +213,7 @@ check_plugin_trivy_cve_scan = CheckPlugin(
     service_name="Trivy CVE Scan",
     discovery_function=discover_trivy_cve_scan,
     check_function=check_trivy_cve_scan,
-    check_default_parameters={"scan_age": ("fixed", (108000.0, 194400.0))},
+    check_default_parameters={"scan_age": DEFAULT_SCAN_AGE_LEVELS},
     check_ruleset_name="trivy_cve_scan",
 )
 
@@ -205,6 +226,7 @@ check_plugin_trivy_cve_target = CheckPlugin(
     check_default_parameters={
         "os_critical_levels": ("fixed", (1, 1)),
         "os_high_levels": ("fixed", (1, 100)),
+        "scan_age": DEFAULT_SCAN_AGE_LEVELS,
     },
     check_ruleset_name="trivy_cve_target",
 )

@@ -23,24 +23,28 @@ from cmk.rulesets.v1.rule_specs import (
 )
 
 
+def _scan_age_element(title: Title) -> DictElement:
+    return DictElement(
+        parameter_form=SimpleLevels(
+            title=title,
+            level_direction=LevelDirection.UPPER,
+            form_spec_template=TimeSpan(
+                displayed_magnitudes=[
+                    TimeMagnitude.DAY,
+                    TimeMagnitude.HOUR,
+                    TimeMagnitude.MINUTE,
+                ]
+            ),
+            prefill_fixed_levels=DefaultValue((108000.0, 194400.0)),
+        ),
+        required=False,
+    )
+
+
 def _form_trivy_cve_scan() -> Dictionary:
     return Dictionary(
         elements={
-            "scan_age": DictElement(
-                parameter_form=SimpleLevels(
-                    title=Title("Maximum age of the last Trivy CVE scan"),
-                    level_direction=LevelDirection.UPPER,
-                    form_spec_template=TimeSpan(
-                        displayed_magnitudes=[
-                            TimeMagnitude.DAY,
-                            TimeMagnitude.HOUR,
-                            TimeMagnitude.MINUTE,
-                        ]
-                    ),
-                    prefill_fixed_levels=DefaultValue((108000.0, 194400.0)),
-                ),
-                required=False,
-            ),
+            "scan_age": _scan_age_element(Title("Maximum age of the last Trivy CVE scan")),
         },
     )
 
@@ -93,6 +97,7 @@ def _form_trivy_cve_target() -> Dictionary:
                 ),
                 required=False,
             ),
+            "scan_age": _scan_age_element(Title("Maximum age of this target's last Trivy scan")),
         },
     )
 
