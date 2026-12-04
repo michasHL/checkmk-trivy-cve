@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 Micha Kranz <michasHL> - License: GNU General Public License v2
+# Copyright (C) 2026 Michael Kranz <michasHL> - License: GNU General Public License v2
 """Checkmk agent plugin: mk_trivy_cve.
 
 Reads Trivy scan summaries from RESULTS_DIR (default: /var/lib/trivy-cve,

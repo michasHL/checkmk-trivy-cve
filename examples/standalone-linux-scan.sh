@@ -1,5 +1,5 @@
 #!/bin/sh
-# Copyright (C) 2026 Micha Kranz <michasHL> - License: GNU General Public License v2
+# Copyright (C) 2026 Michael Kranz <michasHL> - License: GNU General Public License v2
 # Example: daily Trivy rootfs scan for a standalone Linux host.
 # Run via cron or a systemd timer; mk_trivy_cve picks up /var/lib/trivy-cve/<hostname>.json.
 set -eu

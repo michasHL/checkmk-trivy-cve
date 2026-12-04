@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - `mk_trivy_cve` and `trivy_cve_summary.py` no longer read in-progress temporary files (`.<name>.json`) as reports.
 - `scan_target` in `examples/proxmox-lxc-scan.sh` returns a failure status when Trivy fails.
+- Author name in `manifest.json` and copyright headers: Michael Kranz.
 
 ## [1.0.0] - 2026-12-03
 
