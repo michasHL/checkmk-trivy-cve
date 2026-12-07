@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - `mk_trivy_cve` reports `results directory <path> not found` when `trivy_cve.cfg` exists but `RESULTS_DIR` is missing, so `Trivy CVE Scan` goes CRIT. Hosts without `trivy_cve.cfg` still produce no output.
 - `examples/proxmox-lxc-scan.sh` keeps the previous report of a running container when its snapshot, mount, or Trivy scan fails, and only deletes reports of stopped or deleted containers. If `pct list` fails, the script deletes no reports.
+- The README documents what happens when a running Proxmox container uses unsupported storage or a scan failure is visible only through report age.
 - `examples/proxmox-lxc-scan.sh` takes a lock (`LOCK_FILE`, default `/run/trivy-cve-scan.lock`) before cleanup, so a second run exits instead of removing the snapshots of a run in progress.
 
 ### Fixed

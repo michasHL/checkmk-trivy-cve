@@ -524,6 +524,18 @@ class TestProxmoxLxcScanScript(unittest.TestCase):
         self.assertTrue(web.is_file())
         self.assertEqual(int(web.stat().st_mtime), self.OLD_MTIME)
         self.assertIn("root disk not on local-lvm", proc.stderr)
+        self.assertIn("web01", proc.stderr)
+        self.assertIn("previous report kept and will go stale", proc.stderr)
+
+    def test_container_on_other_storage_without_report_is_not_discovered(self) -> None:
+        self._container(101, "web01", storage="ceph-pool")
+
+        proc = self._run()
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertFalse((self.out / "web01.json").exists())
+        summary = json.loads((self.out / "summary.json").read_text(encoding="utf-8"))
+        self.assertNotIn("web01", [target["target"] for target in summary["targets"]])
 
     def test_unreadable_container_config_keeps_report_by_listed_hostname(self) -> None:
         self._container(101, "web01")

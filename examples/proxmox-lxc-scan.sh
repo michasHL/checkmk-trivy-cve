@@ -10,7 +10,9 @@
 # Reports of running containers are kept when a snapshot or scan fails, so the
 # per-target "Last scan" age in Checkmk shows the problem instead of the
 # service disappearing. Only reports of stopped or deleted containers are
-# removed. A lock file keeps a second run from tearing down active snapshots.
+# removed. A running container on another storage is not scanned. Its old
+# report is kept and will become stale, while a container without a report gets
+# no service. A lock file keeps a second run from tearing down active snapshots.
 set -uo pipefail
 
 TRIVY="${TRIVY:-trivy}"
@@ -99,7 +101,7 @@ for id in $CT_IDS; do
 
   lv=$(awk -v st="${STORAGE_NAME}:" '/^\[/ {exit} $0 ~ "^rootfs: " st {sub("^rootfs: " st, ""); sub(/,.*/, ""); print; exit}' "$conf")
   if [ -z "$lv" ]; then
-    echo "CT ${id}: root disk not on ${STORAGE_NAME}, skipped" >&2
+    echo "CT ${id} (${name}): root disk not on ${STORAGE_NAME}, not scanned; previous report kept and will go stale" >&2
     continue
   fi
 

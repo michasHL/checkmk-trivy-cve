@@ -83,6 +83,10 @@ Sample scripts for common setups live under [`examples/`](examples/):
 | Docker container images | [`examples/docker-image-scan.sh`](examples/docker-image-scan.sh) | Scans every unique image from `docker ps` with `trivy image --format json` and writes `<image-slug>.json` per image. |
 | Fast-path `summary.json` generator | [`examples/trivy_cve_summary.py`](examples/trivy_cve_summary.py) | Aggregates a directory of raw Trivy JSON reports into a compact `summary.json`. |
 
+The Proxmox script scans LXC root disks only on `STORAGE_NAME`, which defaults to `local-lvm`. A running container on another storage is not scanned. If it has an older report, the script keeps that report and the target reaches WARN after 30 hours and CRIT after 54 hours. The job log says `root disk not on <storage>, not scanned; previous report kept and will go stale`. If the container has no report yet, Checkmk cannot discover a target service for it. To monitor these containers, use a supported `STORAGE_NAME` or provide a separate scan job.
+
+The Docker example keeps reports in the same directory without identifying when an image stops running. A report left by a retired image becomes stale and alerts after the configured target age. Remove that report and regenerate `summary.json` after retiring an image.
+
 ### Pin and verify the Trivy binary
 
 The scan scripts run as root or with access to the Docker socket. Following the Trivy supply-chain incident published on 2026-03-19 as [GHSA-69fq-xp46-6x23](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23), install a fixed release, check it against the published SHA-256 checksums and Sigstore signature, and point the scripts at that binary through the `TRIVY` environment variable. Without `TRIVY`, the scripts run the first `trivy` found in `PATH`.
@@ -170,7 +174,8 @@ Run `/usr/lib/check_mk_agent/plugins/mk_trivy_cve` on the scanner host, or run `
 
 - **No services discovered.** Confirm `RESULTS_DIR` exists and contains `summary.json` or `*.json` Trivy reports readable by the agent user. Run `/usr/lib/check_mk_agent/plugins/mk_trivy_cve` directly and confirm it prints `<<<trivy_cve:sep(0)>>>` with exit code `0`. From the Checkmk site, verify delivery with `cmk -d <host> | grep -A 20 '<<<trivy_cve'` and test discovery with `cmk -IIv --detect-plugins=trivy_cve_scan,trivy_cve_target <host>`.
 - **Stale scan age alert.** Check your Trivy timer or cron job and verify `summary.json` or the report file modification times are updating.
-- **One `Trivy CVE <target>` service shows an old `Last scan`.** The scanner kept the previous report because the snapshot, mount, or Trivy run for that target failed. Check the scan job's log for `snapshot/mount failed` or `Trivy scan of <target> failed`. If the target no longer exists, delete its report from `RESULTS_DIR` and run service discovery.
+- **One `Trivy CVE <target>` service shows an old `Last scan`.** The scan job kept the previous report after a snapshot, mount, Trivy, or storage mismatch. Check the job log for `snapshot/mount failed`, `Trivy scan of <target> failed`, or `root disk not on <storage>`. Scan age reports the delay. It does not include the cause in Checkmk yet. Monitor the systemd unit or cron job separately if a failure must alert immediately.
+- **A target should no longer be monitored.** Delete `<target>.json` from `RESULTS_DIR`. If `summary.json` exists, regenerate it with `examples/trivy_cve_summary.py` or wait for the next successful Proxmox run. Then run service discovery.
 - **`Trivy CVE Scan` reports `results directory <path> not found`.** `trivy_cve.cfg` points to a directory that does not exist. Fix `RESULTS_DIR` or run the scan job once to create it.
 - **Application CVEs do not alert.** Only fixable OS CVEs alert by default. Enable application CVE thresholds in the `Trivy CVE target vulnerabilities` ruleset for targets where you want them.
 - **Ruleset missing after `mkp enable`.** Run `omd reload apache` as the site user and reload the Setup page.
