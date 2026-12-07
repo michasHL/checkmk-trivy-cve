@@ -8,7 +8,11 @@ JSON lines.
 
 If summary.json exists in RESULTS_DIR, it is emitted directly (fast path for
 large fleets). Otherwise, all *.json Trivy report files in RESULTS_DIR are
-summarized on the fly.
+summarized on the fly. Hidden files (leading dot) are in-progress temporary
+files and are ignored.
+
+If RESULTS_DIR is missing, the section only carries an error record when
+trivy_cve.cfg exists; hosts without the config file produce no output.
 """
 
 from __future__ import annotations
@@ -91,11 +95,19 @@ def main() -> int:
     results_dir = pathlib.Path(cfg.get("RESULTS_DIR", str(DEFAULT_RESULTS_DIR)))
     trivy_version = cfg.get("TRIVY_VERSION", "")
 
+    now = int(time.time())
     if not results_dir.is_dir():
+        # Without a config file the host is assumed not to use Trivy at all.
+        if cfg_path.is_file():
+            print("<<<trivy_cve:sep(0)>>>")
+            print(
+                json.dumps(
+                    {"type": "meta", "now": now, "error": f"results directory {results_dir} not found"}
+                )
+            )
         return 0
 
     print("<<<trivy_cve:sep(0)>>>")
-    now = int(time.time())
     summary_file = results_dir / "summary.json"
 
     if summary_file.is_file():
@@ -119,7 +131,11 @@ def main() -> int:
             print(json.dumps({"type": "meta", "now": now, "error": f"summary.json unreadable: {exc}"}))
             return 0
 
-    report_files = sorted(p for p in results_dir.glob("*.json") if p.name != "summary.json")
+    report_files = sorted(
+        p
+        for p in results_dir.glob("*.json")
+        if p.name != "summary.json" and not p.name.startswith(".")
+    )
     if not report_files:
         print(json.dumps({"type": "meta", "now": now, "scan_timestamp": 0, "target_count": 0, "trivy_version": trivy_version}))
         return 0

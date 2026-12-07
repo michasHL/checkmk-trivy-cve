@@ -53,6 +53,19 @@ cmk -IIv <test-host>
 cmk -nv <test-host>
 ```
 
+## Testing Release Candidates
+
+Pull request builds upload the deterministic `.mkp` as a short-lived Actions
+artifact. Maintainers can give a named tester that artifact without creating a
+public tag or prerelease. This is the default path for external testing.
+
+GitHub Releases are created only from version tags after the normal CI checks
+pass. The release job uses the `release` environment, and repository
+administrators must configure that environment with a maintainer reviewer.
+Version tags (`v*`) should be protected by a repository ruleset, with only the
+approved release identity allowed to create, update, or delete them. Do not
+publish a prerelease from a pull request branch.
+
 ## AI-Assisted Contributions
 
 AI coding tools and agents are welcome when used responsibly, provided you follow these rules:

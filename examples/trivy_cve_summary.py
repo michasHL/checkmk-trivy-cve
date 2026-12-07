@@ -22,7 +22,12 @@ def summarize_directory(results_dir: pathlib.Path, trivy_version: str = "") -> d
     targets: list[dict[str, Any]] = []
     newest_mtime = 0
 
-    for report in sorted(p for p in results_dir.glob("*.json") if p.name != "summary.json"):
+    reports = sorted(
+        p
+        for p in results_dir.glob("*.json")
+        if p.name != "summary.json" and not p.name.startswith(".")
+    )
+    for report in reports:
         mtime = int(report.stat().st_mtime)
         newest_mtime = max(newest_mtime, mtime)
         try:

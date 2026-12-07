@@ -11,5 +11,11 @@ description:
  Default thresholds are {WARN} at 30 hours and {CRIT} at 54 hours,
  configurable via the Setup ruleset {Trivy CVE Scan freshness}.
 
+ The age is taken from the newest report. Use the per-target scan age in
+ {Trivy CVE <target>} to detect single targets that stopped updating.
+
+ The check goes {CRIT} if the agent plug-in reports an error, for example
+ when {trivy_cve.cfg} exists but its {RESULTS_DIR} is missing.
+
 discovery:
  One service is created when the {trivy_cve} agent section is present.

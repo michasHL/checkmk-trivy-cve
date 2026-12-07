@@ -4,6 +4,7 @@
 # Run via cron or a systemd timer; mk_trivy_cve picks up /var/lib/trivy-cve/<hostname>.json.
 set -eu
 
+TRIVY="${TRIVY:-trivy}"
 OUT_DIR="${OUT_DIR:-/var/lib/trivy-cve}"
 CACHE_DIR="${CACHE_DIR:-/var/cache/trivy}"
 HOST_NAME="$(hostname -s)"
@@ -11,7 +12,7 @@ HOST_NAME="$(hostname -s)"
 mkdir -p "$OUT_DIR" "$CACHE_DIR"
 
 # Update the Trivy vulnerability DB once, then scan / into a temporary file and atomically replace.
-trivy rootfs \
+"$TRIVY" rootfs \
   --cache-dir "$CACHE_DIR" \
   --scanners vuln \
   --skip-dirs /proc,/sys,/dev,/run,/tmp,/var/cache/trivy \
