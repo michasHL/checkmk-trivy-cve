@@ -59,6 +59,14 @@ rc=0
 HOST_NAME="$(hostname -s)"
 KEEP=("$HOST_NAME")
 
+keep_report() {
+  local keep
+  for keep in "${KEEP[@]}"; do
+    [ "$keep" = "$1" ] && return 0
+  done
+  return 1
+}
+
 scan_target() {
   local name=$1 path=$2 skip=${3:-}
   if "$TRIVY" rootfs "${COMMON[@]}" ${skip:+--skip-dirs "$skip"} -o "$OUT_DIR/.${name}.json" "$path"; then
@@ -86,9 +94,17 @@ else
 fi
 for id in $CT_IDS; do
   conf="${PVE_LXC_CONF_DIR}/${id}.conf"
-  name=$(awk -F': ' '/^\[/ {exit} /^hostname:/ {print $2; exit}' "$conf")
+  listed_name=$(awk -v id="$id" '$1 == id {print $NF; exit}' <<<"$PCT_LIST")
+  if ! conf_text=$(cat -- "$conf" 2>/dev/null); then
+    echo "CT ${id}${listed_name:+ (${listed_name})}: cannot read ${conf}; keeping all existing reports" >&2
+    PRUNE=0
+    rc=1
+    continue
+  fi
+
+  name=$(awk -F': ' '/^\[/ {exit} /^hostname:/ {print $2; exit}' <<<"$conf_text")
   if [ -z "$name" ]; then
-    name=$(printf '%s\n' "$PCT_LIST" | awk -v id="$id" '$1 == id {print $NF; exit}')
+    name=$listed_name
   fi
   if [ -z "$name" ]; then
     echo "CT ${id}: hostname unavailable; keeping all existing reports" >&2
@@ -99,9 +115,25 @@ for id in $CT_IDS; do
   # Keep the last report of every running container, including unsupported storage.
   KEEP+=("$name")
 
-  lv=$(awk -v st="${STORAGE_NAME}:" '/^\[/ {exit} $0 ~ "^rootfs: " st {sub("^rootfs: " st, ""); sub(/,.*/, ""); print; exit}' "$conf")
-  if [ -z "$lv" ]; then
+  rootfs=$(awk -F': ' '/^\[/ {exit} /^rootfs: / {print $2; exit}' <<<"$conf_text")
+  if [ -z "$rootfs" ]; then
+    echo "CT ${id} (${name}): no rootfs entry in ${conf}; not scanned, previous report kept" >&2
+    rc=1
+    continue
+  fi
+  case "$rootfs" in
+  "${STORAGE_NAME}:"*)
+    lv=${rootfs#"${STORAGE_NAME}:"}
+    lv=${lv%%,*}
+    ;;
+  *)
     echo "CT ${id} (${name}): root disk not on ${STORAGE_NAME}, not scanned; previous report kept and will go stale" >&2
+    continue
+    ;;
+  esac
+  if [ -z "$lv" ]; then
+    echo "CT ${id} (${name}): root volume is empty in ${conf}; not scanned, previous report kept" >&2
+    rc=1
     continue
   fi
 
@@ -125,7 +157,7 @@ if [ "$PRUNE" -eq 1 ]; then
   for f in "$OUT_DIR"/*.json; do
     [ -f "$f" ] || continue
     n=$(basename "$f" .json)
-    [ "$n" = "summary" ] || printf "%s\n" "${KEEP[@]}" | grep -qxF -- "$n" || rm -f "$f"
+    [ "$n" = "summary" ] || keep_report "$n" || rm -f -- "$f"
   done
 fi
 

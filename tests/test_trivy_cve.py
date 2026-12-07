@@ -527,6 +527,22 @@ class TestProxmoxLxcScanScript(unittest.TestCase):
         self.assertIn("web01", proc.stderr)
         self.assertIn("previous report kept and will go stale", proc.stderr)
 
+    def test_pruning_does_not_delete_reports_when_keep_list_is_large(self) -> None:
+        self._container(101, "web01")
+        self._container(102, "x" * 300_000, storage="ceph-pool")
+        removed = self._old_report("gone01")
+
+        proc = self._run()
+
+        self.assertEqual(proc.returncode, 0, proc.stderr[:500])
+        self.assertTrue((self.out / "pve01.json").is_file())
+        self.assertTrue((self.out / "web01.json").is_file())
+        self.assertFalse(removed.exists())
+        summary = json.loads((self.out / "summary.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            sorted(target["target"] for target in summary["targets"]), ["pve01", "web01"]
+        )
+
     def test_container_on_other_storage_without_report_is_not_discovered(self) -> None:
         self._container(101, "web01", storage="ceph-pool")
 
@@ -537,7 +553,7 @@ class TestProxmoxLxcScanScript(unittest.TestCase):
         summary = json.loads((self.out / "summary.json").read_text(encoding="utf-8"))
         self.assertNotIn("web01", [target["target"] for target in summary["targets"]])
 
-    def test_unreadable_container_config_keeps_report_by_listed_hostname(self) -> None:
+    def test_unreadable_container_config_fails_without_pruning_reports(self) -> None:
         self._container(101, "web01")
         (self.conf / "101.conf").unlink()
         web = self._old_report("web01")
@@ -545,9 +561,25 @@ class TestProxmoxLxcScanScript(unittest.TestCase):
 
         proc = self._run()
 
-        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotEqual(proc.returncode, 0)
         self.assertTrue(web.is_file())
-        self.assertFalse(unrelated.exists())
+        self.assertEqual(int(web.stat().st_mtime), self.OLD_MTIME)
+        self.assertTrue(unrelated.is_file())
+        self.assertIn("cannot read", proc.stderr)
+        self.assertNotIn("root disk not on", proc.stderr)
+        self.assertNotIn("lvcreate", self.log.read_text(encoding="utf-8"))
+
+    def test_readable_config_without_rootfs_fails_and_keeps_report(self) -> None:
+        self._container(101, "web01")
+        (self.conf / "101.conf").write_text("hostname: web01\n", encoding="utf-8")
+        web = self._old_report("web01")
+
+        proc = self._run()
+
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertTrue(web.is_file())
+        self.assertEqual(int(web.stat().st_mtime), self.OLD_MTIME)
+        self.assertIn("no rootfs entry", proc.stderr)
 
     def test_trivy_failure_keeps_previous_report_and_fails(self) -> None:
         # Issue #1 (2): scan_target must report Trivy failures to its caller.
